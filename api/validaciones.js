@@ -12,13 +12,6 @@ export default async function handler(req, res) {
   const a = Buffer.from(received);
   const b = Buffer.from(expected);
 
-  if (!secret || a.length !== b.length || !timingSafeEqual(a, b)) {
-    return res.status(401).json({
-      ok: false,
-      error: "No autorizado",
-    });
-  }
-
   const norm = (s) =>
     String(s || "").trim().toUpperCase();
 
