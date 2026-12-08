@@ -191,49 +191,76 @@
     set("fecha_alta", pick(persona, "fecha_alta", "FECHA_ALTA"));
   };
 
-  const normalizarClave = (s) => (s || "").trim().toUpperCase();
-
-  const PERSONA_URL = `https://raw.githubusercontent.com/edgcsan77/validacion-sat-new/main/public/data/personas/${encodeURIComponent(D3)}.json`;
-  const PERSONAS_URL = "https://raw.githubusercontent.com/edgcsan77/validacion-sat-new/main/public/data/personas.json";
+  const REPOSITORIOS = [
+    "https://raw.githubusercontent.com/edgcsan77/validacion-sat-new/main",
+    "https://raw.githubusercontent.com/edgcsan77/validacion-sat-new-v/main"
+  ];
 
   const fetchJson = async (url) => {
-    const r = await fetch(`${url}?ts=${Date.now()}`, { cache: "no-store" });
+    const r = await fetch(`${url}?ts=${Date.now()}`, {
+      cache: "no-store"
+    });
+
     if (!r.ok) {
-      const txt = await r.text().catch(() => "");
       const err = new Error(`HTTP ${r.status}`);
       err.status = r.status;
-      err.head = (txt || "").slice(0, 120);
       throw err;
     }
+
     return r.json();
   };
 
+  const normalizarClave = (s) =>
+    (s || "").trim().toUpperCase();
+
   (async () => {
-    try {
-      const persona = await fetchJson(PERSONA_URL);
-      pintar(persona);
-      return;
-    } catch (e1) {
-      if (e1 && e1.status !== 404) {
-        console.error("Error cargando persona individual:", e1, e1.head || "");
+
+    const d3Norm = normalizarClave(D3);
+
+    // Buscar primero el archivo individual en ambos repositorios
+    for (const repo of REPOSITORIOS) {
+      try {
+        const url = `${repo}/public/data/personas/${encodeURIComponent(D3)}.json`;
+
+        const persona = await fetchJson(url);
+
+        if (persona && typeof persona === "object") {
+          pintar(persona);
+          console.log("Persona encontrada en:", repo);
+          return;
+        }
+
+      } catch (error) {
+        console.warn("No encontrada en:", repo, error.message);
       }
     }
 
-    try {
-      const db = await fetchJson(PERSONAS_URL);
-      const d3Norm = normalizarClave(D3);
-      const key = Object.keys(db).find(k => normalizarClave(k) === d3Norm);
+    // Si no existe archivo individual, buscar en personas.json
+    for (const repo of REPOSITORIOS) {
+      try {
+        const url = `${repo}/public/data/personas.json`;
 
-      if (!key) {
-        document.body.innerHTML = "<h2>No se encontró información para este código.</h2>";
-        return;
+        const db = await fetchJson(url);
+
+        const key = Object.keys(db).find(
+          k => normalizarClave(k) === d3Norm
+        );
+
+        if (key) {
+          pintar(db[key]);
+          console.log("Persona encontrada en base general:", repo);
+          return;
+        }
+
+      } catch (error) {
+        console.warn("Error consultando base:", repo, error.message);
       }
-
-      pintar(db[key]);
-    } catch (e2) {
-      console.error("Error cargando JSON grande:", e2, e2.head || "");
-      document.body.innerHTML = "<h2>Error cargando datos de validación.</h2>";
     }
+
+    // No se encontró en ninguno de los dos repositorios
+    document.body.innerHTML =
+      "<h2>No se encontró información.</h2>";
+
   })();
 </script>
 
